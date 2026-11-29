@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Event;
@@ -84,4 +85,26 @@ it('it will delete and emit event for deleted records', function () {
     Event::assertDispatchedTimes(ComplianceDeleting::class);
 
     expect(ComplianceCheck::count())->toBe(0);
+});
+
+it('can prune records when lazy loading is prevented', function () {
+    Model::preventLazyLoading();
+
+    try {
+        $model = TestModel::factory()->deletable()->create();
+        ComplianceCheck::create([
+            'model_type' => TestModel::class,
+            'model_id' => $model->id,
+            'deletion_date' => now()->subDay(),
+        ]);
+
+        $this->artisan(CompliancePruneCommand::class)
+            ->expectsOutput('Found 1 non-compliant Motomedialab\Compliance\Tests\Stubs\Models\TestModel records that were deleted.')
+            ->assertExitCode(0);
+
+        expect(ComplianceCheck::count())->toBe(0);
+        $this->assertDatabaseMissing('test_models', ['id' => $model->id]);
+    } finally {
+        Model::preventLazyLoading(false);
+    }
 });
