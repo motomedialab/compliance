@@ -33,7 +33,6 @@ class CompliancePruneCommand extends Command
             $records = ComplianceCheck::query()
                 ->where('model_type', $this->getMorphAlias($modelName))
                 ->where('deletion_date', '<', now())
-                ->with(['model' => fn ($builder) => $model->complianceQueryBuilder($builder)])
                 ->cursor();
 
             $this->info('Processing ' . $modelName . ' records');
@@ -42,6 +41,8 @@ class CompliancePruneCommand extends Command
 
             $this->withProgressBar($records, function (ComplianceCheck $record) use (&$count, &$hasRecords): void {
                 $hasRecords = true;
+
+                $record->loadMissing('model');
 
                 if ($record->model instanceof HasCompliance && $record->model->complianceMeetsDeletionCriteria()) {
                     ++$count;
